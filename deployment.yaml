@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
         - name: wine-quality-api-container
-          image: wanderrer691/wine_quality_api_service:v1.0
+          image: wanderrer691/wine_quality_api_service:bd51a1e7385a4a2bcdf158960c159ae448f8cdb9
           ports:
             - containerPort: 8000
 
