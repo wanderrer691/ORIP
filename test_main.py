@@ -48,7 +48,7 @@ def test_predict_success(client):
 
     # Проверка содержимого ответа
     assert len(response_json["probabilities"]) > 0
-    assert response_json["model_status"] == "wine_quality_onnx_v1.0"
+    assert response_json["model_status"] == "wine_quality_onnx_v1.1_updated"
 
     # Проверка вероятностей
     for probability in response_json["probabilities"]:
