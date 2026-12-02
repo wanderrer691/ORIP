@@ -1,6 +1,3 @@
-
-version: "3.8"
-
 services:
   wine-quality-api:
     build: .
@@ -8,3 +5,41 @@ services:
     ports:
       - "8000:8000"
     restart: always
+    networks:
+      - monitor-network
+
+  prometheus:
+    image: prom/prometheus:latest
+    user: "65534:65534"
+    container_name: prometheus_tsdb
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    restart: always
+    depends_on:
+      - wine-quality-api
+    networks:
+      - monitor-network
+
+  grafana:
+    image: grafana/grafana:11.2.2
+    container_name: grafana_ui
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    restart: always
+    depends_on:
+      - prometheus
+    networks:
+      - monitor-network
+
+networks:
+  monitor-network:
+    driver: bridge
+
+volumes:
+  prometheus-data:
+  grafana-data:

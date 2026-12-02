@@ -24,6 +24,10 @@ spec:
           ports:
             - containerPort: 8000
 
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+
           resources:
             limits:
               cpu: "1.0"

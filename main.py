@@ -2,10 +2,17 @@
 from typing import List
 from contextlib import asynccontextmanager
 import os
+import time
 
 import numpy as np
 import onnxruntime as ort
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
+from prometheus_client import (
+    Counter,
+    Histogram,
+    CONTENT_TYPE_LATEST,
+    generate_latest,
+)
 from pydantic import BaseModel, Field
 
 
@@ -120,12 +127,28 @@ app = FastAPI(
 )
 
 
+# [БЛОК МЕТРИК]: инструменты сбора технической телеметрии
+PREDICTIONS_COUNTER = Counter(
+    "predictions_total",
+    "Суммарное количество обработанных запросов на инференс",
+    labelnames=["predicted_class", "model_version"]
+)
+
+INFERENCE_LATENCY = Histogram(
+    "inference_duration_seconds",
+    "Время выполнения полного цикла инференса модели в секундах",
+    buckets=[0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, float("inf")]
+)
+
+
 # Эндпоинт предсказания
 @app.post(
     "/v1/predict",
     response_model=WineResponseData
 )
 def predict(data: WineRequestData):
+
+    start_time = time.time()  # Фиксируем время начала обработки запроса
 
     if onnx_session is None:
         raise HTTPException(
@@ -174,8 +197,33 @@ def predict(data: WineRequestData):
             for value in probability_output
         ]
 
+    # Извлекаем версию и класс для меток телеметрии
+    current_version = "wine_quality_onnx_v1.1_updated"
+
+    # Увеличиваем счетчик на единицу, привязывая метки к текущей транзакции
+    PREDICTIONS_COUNTER.labels(
+        predicted_class=str(predicted_class),
+        model_version=current_version
+    ).inc()
+
+    # Вычисляем итоговое время задержки (Latency) в секундах
+    duration = time.time() - start_time
+
+    # Записываем замер времени в соответствующий бакет гистограммы
+    INFERENCE_LATENCY.observe(duration)
+
     return {
         "predicted_class": predicted_class,
         "probabilities": probabilities,
-        "model_status": "wine_quality_onnx_v1.1_updated"
+        "model_status": current_version
     }
+
+
+# Технический эндпоинт для выдачи телеметрии в формате OpenMetrics
+@app.get("/metrics")
+def metrics():
+    # Извлекаем актуальные числовые показатели из оперативной памяти
+    metrics_data = generate_latest()
+
+    # Возвращаем сырой текст с регламентированным Content-Type
+    return Response(content=metrics_data, media_type=CONTENT_TYPE_LATEST)
